@@ -1,0 +1,2695 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unitree Go2 RL Simulator — MuJoCo + Gymnasium + PPO 마스터 클래스</title>
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --bg-card: #111827;
+      --bg-code: #060911;
+      --border: #1e293b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --warning: #fbbf24;
+      --success: #34d399;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header Navigation */
+    header {
+      height: 52px;
+      background: rgba(9, 13, 22, 0.96);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand span.badge {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .dots {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #334155;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .dot:hover {
+      background: #64748b;
+    }
+
+    .dot.active {
+      background: var(--accent);
+      width: 24px;
+      border-radius: 999px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+    }
+
+    .slide-counter {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    /* Main Slide Viewport */
+    main {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 20px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      transform: translateX(35px);
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .slide.prev {
+      opacity: 0;
+      transform: translateX(-35px);
+    }
+
+    /* Typography */
+    .kicker {
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-size: 2.3rem;
+      line-height: 1.24;
+      margin-bottom: 14px;
+      background: linear-gradient(135deg, #ffffff 30%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    h2 {
+      font-size: 1.48rem;
+      margin-bottom: 6px;
+      color: #f8fafc;
+      letter-spacing: -0.02em;
+    }
+
+    p.subtitle {
+      font-size: 0.94rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+      max-width: 920px;
+      margin-bottom: 16px;
+    }
+
+    /* Layout Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      width: 100%;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      width: 100%;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .card h3 {
+      font-size: 1.04rem;
+      margin-bottom: 9px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card p, .card li {
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      line-height: 1.52;
+    }
+
+    .card ul {
+      padding-left: 18px;
+    }
+
+    .card li {
+      margin-bottom: 5px;
+    }
+
+    code {
+      font-family: 'Consolas', 'Fira Code', monospace;
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.84em;
+    }
+
+    /* Slide 2 Architecture Pipeline */
+    .arch-flow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      margin: 12px 0 18px;
+      flex-wrap: wrap;
+    }
+
+    .arch-node {
+      flex: 1;
+      min-width: 135px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .arch-node:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .arch-node.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.2);
+    }
+
+    .arch-arrow {
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 1.1rem;
+    }
+
+    .arch-detail-panel {
+      background: var(--bg-card);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 18px 22px;
+      width: 100%;
+    }
+
+    /* Sliders & Controls */
+    .slider-group {
+      background: rgba(9, 13, 22, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 9px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .slider-group.focused {
+      border-color: var(--warning);
+      background: rgba(251, 191, 36, 0.06);
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      margin-bottom: 5px;
+      color: #e2e8f0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 5px;
+    }
+
+    .mode-switch {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text-muted);
+      font-size: 0.77rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-btn {
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Code Containers & Tokens */
+    .code-container {
+      position: relative;
+      background: var(--bg-code);
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .code-header {
+      background: #0f172a;
+      padding: 7px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #1e293b;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .copy-btn {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.74rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 600;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent);
+      color: #090d16;
+    }
+
+    pre {
+      padding: 12px 14px;
+      font-family: 'Consolas', 'Fira Code', monospace;
+      font-size: 0.79rem;
+      line-height: 1.48;
+      color: #e2e8f0;
+      overflow: auto;
+      max-height: 390px;
+    }
+
+    .val-token {
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--warning);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 4px;
+      padding: 0 4px;
+      font-weight: 700;
+    }
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--warning);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    /* Slide 4 Inspector */
+    .s4-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 16px;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    .obs-group-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .obs-pill {
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s;
+    }
+
+    .obs-pill.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.15);
+      color: #fff;
+    }
+
+    .obs-array-box {
+      background: var(--bg-code);
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px;
+      font-family: 'Consolas', monospace;
+      font-size: 0.7rem;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 3px;
+      margin-top: 8px;
+    }
+
+    .obs-cell {
+      background: #0f172a;
+      border-radius: 4px;
+      padding: 2px 3px;
+      text-align: center;
+      color: #94a3b8;
+      border: 1px solid transparent;
+    }
+
+    .obs-cell.hl {
+      border-color: var(--warning);
+      color: var(--warning);
+      background: rgba(251, 191, 36, 0.12);
+      font-weight: 700;
+    }
+
+    /* Slide 5: 3-Column Split Layout (Controls | Live Code | Live Motion Preview) */
+    .sim-split-3 {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr 1.05fr;
+      gap: 14px;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    .live-code-box {
+      background: var(--bg-code);
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .live-code-body {
+      padding: 10px 12px;
+      font-family: 'Consolas', 'Fira Code', monospace;
+      font-size: 0.74rem;
+      line-height: 1.52;
+      color: #cbd5e1;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .code-line {
+      padding: 1px 4px;
+      border-radius: 4px;
+      white-space: pre-wrap;
+    }
+
+    .code-line.highlight-line {
+      background: rgba(251, 191, 36, 0.12);
+      border-left: 2px solid var(--warning);
+    }
+
+    .score-summary-bar {
+      background: #0f172a;
+      border-top: 1px solid #1e293b;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .score-pill {
+      font-size: 1.2rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--success);
+    }
+
+    .motion-preview-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      background: #050810;
+      flex: 1;
+      min-height: 215px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .telemetry-badges {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      padding: 9px 11px;
+      background: #0b1120;
+      border-top: 1px solid #1e293b;
+    }
+
+    .t-badge {
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 7px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+    }
+
+    .t-badge span {
+      color: var(--text-muted);
+    }
+
+    .t-badge strong {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Slide 6: Dedicated Tuned Policy Locomotion Visualizer */
+    .s6-layout {
+      display: grid;
+      grid-template-columns: 1.42fr 1fr;
+      gap: 16px;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    .s6-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 11px;
+    }
+
+    .toggle-pill-group {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .t-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+
+    .t-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .t-btn.danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+      background: rgba(248, 113, 113, 0.1);
+    }
+
+    .t-btn.danger:hover {
+      background: var(--danger);
+      color: #090d16;
+    }
+
+    .s6-charts-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mini-chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+    }
+
+    .mini-chart-title {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: #e2e8f0;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .gait-bars {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .leg-box {
+      background: #090d16;
+      border: 1px solid #1e293b;
+      border-radius: 7px;
+      padding: 6px;
+      text-align: center;
+      font-size: 0.72rem;
+    }
+
+    .leg-indicator {
+      height: 8px;
+      border-radius: 4px;
+      margin-top: 4px;
+      background: #1e293b;
+      transition: background 0.08s;
+    }
+
+    .leg-indicator.stance {
+      background: var(--success);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
+    }
+
+    /* Tabs (Slide 8) */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    /* Checklist (Slide 10) */
+    .checklist-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 11px 15px;
+      border-radius: 10px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s;
+    }
+
+    .checklist-item:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .checklist-item.checked {
+      border-color: var(--success);
+      background: rgba(52, 211, 153, 0.08);
+    }
+
+    .checkbox-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: #090d16;
+      flex-shrink: 0;
+    }
+
+    .checklist-item.checked .checkbox-box {
+      background: var(--success);
+      border-color: var(--success);
+    }
+
+    /* Footer */
+    footer {
+      height: 50px;
+      background: rgba(9, 13, 22, 0.96);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 7px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .hint-key {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 1100px) {
+      .sim-split-3, .s6-layout, .s4-grid, .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .slide {
+        padding: 16px 18px;
+      }
+      h1 {
+        font-size: 1.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header>
+    <div class="brand">
+      <span>🐕 Unitree Go2 RL Simulator</span>
+      <span class="badge">MuJoCo + Gymnasium + PPO v5</span>
+    </div>
+    <div class="dots" id="navDots"></div>
+    <div class="slide-counter" id="slideCounter">1 / 10</div>
+  </header>
+
+  <!-- Main 10-Slide Viewport -->
+  <main id="slidesContainer">
+
+    <!-- ==================== SLIDE 1: Title & Overview ==================== -->
+    <section class="slide active" data-slide="1">
+      <div class="kicker">QUADRUPED LOCOMOTION REINFORCEMENT LEARNING</div>
+      <h1>Unitree Go2 4족 보행 강화학습<br>MuJoCo · Gymnasium · SB3(PPO) 실전 마스터</h1>
+      <p class="subtitle">
+        구글 딥마인드의 <code>mujoco_menagerie</code> 물리 모델 위에 45차원 로컬 관찰 공간과 Trot 안정화 보상 함수를 설계하고,
+        <strong>실시간 파라미터 튜닝과 보행 모션 시각화</strong>를 통해 정책의 수렴 거동을 직관적으로 검증하는 인터랙티브 강의록입니다.
+      </p>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>📐 1. 45차원 로컬 센서 &amp; 제어 루프</h3>
+          <p>
+            물리 엔진 500Hz(<code>dt=0.002s</code>)와 정책 제어 50Hz(<code>10 substeps</code>)의 계층 구조를 이해하고,
+            로봇 기준 좌표계(Local Frame) 45개 상태 벡터가 관절 각도와 어떻게 매핑되는지 시각적으로 분해합니다.
+          </p>
+        </div>
+        <div class="card">
+          <h3>🎛️ 2. 실시간 보상함수 튜닝 &amp; 모션 동기화</h3>
+          <p>
+            목표 속도(<code>target_vx</code>)와 전진·이탈·떨림 가중치를 슬라이더로 조절하면
+            <strong>파이썬 코드 변화</strong>와 <strong>Go2 보행 애니메이션</strong>이 분할 화면에서 동시에 반응합니다.
+          </p>
+        </div>
+        <div class="card">
+          <h3>🚀 3. 튜닝 정책 검증 &amp; 실전 학습 배포</h3>
+          <p>
+            튜닝된 하이퍼파라미터가 반영된 전용 보행 뷰어에서 외란(Push) 복원력을 테스트한 뒤,
+            자동 동기화된 <code>go2_env.py</code>, <code>train.py</code>, <code>test.py</code> 코드를 복사해 바로 학습합니다.
+          </p>
+        </div>
+      </div>
+
+      <div style="margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap;">
+        <button class="nav-btn" style="background: rgba(56,189,248,0.16); border-color: var(--accent); color: #fff;" onclick="goToSlide(4)">
+          🎛️ 5페이지: 보상함수 튜닝 &amp; 실시간 모션 바로가기 →
+        </button>
+        <button class="nav-btn" style="background: rgba(52,211,153,0.14); border-color: var(--success); color: var(--success);" onclick="goToSlide(5)">
+          🐕 6페이지: 튜닝된 정책 보행 뷰어 바로가기 →
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: System Architecture ==================== -->
+    <section class="slide" data-slide="2">
+      <div class="kicker">01. SYSTEM ARCHITECTURE &amp; 50HZ CONTROL LOOP</div>
+      <h2>MuJoCo – Gymnasium – PPO 폐회로 제어 아키텍처</h2>
+      <p class="subtitle">
+        각 블록을 클릭하여 신경망 정책(Policy), 행동 스케일링, 500Hz 물리 적분, 45차원 센서 가공 및 PPO 업데이트의 데이터 흐름을 확인하세요.
+      </p>
+
+      <div class="arch-flow">
+        <div class="arch-node selected" onclick="selectArch(0, this)">
+          <div style="font-size:1.4rem; margin-bottom:4px;">🧠</div>
+          <strong>1. PPO Policy</strong>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">MLP 신경망 두뇌</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node" onclick="selectArch(1, this)">
+          <div style="font-size:1.4rem; margin-bottom:4px;">⚙️</div>
+          <strong>2. Action Scale</strong>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">목표 관절각 변환</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node" onclick="selectArch(2, this)">
+          <div style="font-size:1.4rem; margin-bottom:4px;">🐕</div>
+          <strong>3. MuJoCo 500Hz</strong>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">강체 동역학 적분</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node" onclick="selectArch(3, this)">
+          <div style="font-size:1.4rem; margin-bottom:4px;">📡</div>
+          <strong>4. 45D Obs 추출</strong>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">로컬 좌표계 정규화</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node" onclick="selectArch(4, this)">
+          <div style="font-size:1.4rem; margin-bottom:4px;">🏆</div>
+          <strong>5. Reward &amp; Update</strong>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">가치 평가 및 학습</div>
+        </div>
+      </div>
+
+      <div class="arch-detail-panel" id="archDetail">
+        <h3 style="color:var(--accent); margin-bottom:8px;">🧠 1. PPO Policy (Stable-Baselines3 MlpPolicy)</h3>
+        <p style="color:#e2e8f0; line-height:1.6; font-size:0.9rem;">
+          • <strong>입력(Observation):</strong> Gymnasium으로부터 45개의 연속된 로컬 센서 실수 배열(<code>float32[45]</code>)을 전달받습니다.<br>
+          • <strong>출력(Action):</strong> 다리 4개 × 관절 3개 = <strong>12개 모터의 정규화된 목표 각도 오프셋(-1.0 ~ 1.0)</strong>을 추론합니다.<br>
+          • <strong>제어 주기:</strong> 0.02초(50Hz)마다 새로운 행동을 결정하며, 이 행동은 10번의 물리 서브스텝 동안 유지됩니다.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: Environment Setup & 45D Obs ==================== -->
+    <section class="slide" data-slide="3">
+      <div class="kicker">02-A. ENVIRONMENT SETUP &amp; OBSERVATION DESIGN</div>
+      <h2>실습 환경 구축 및 45차원 로컬 관찰 공간 설계</h2>
+      <p class="subtitle">
+        월드 좌표(Global X, Y)를 배제하고 로봇 몸통 기준 로컬 물리량만 입력해야 로봇이 어느 방향을 바라보든 동일한 보행 정책을 일반화할 수 있습니다.
+      </p>
+
+      <div class="grid-2">
+        <div class="code-container">
+          <div class="code-header">
+            <span>Terminal — 필수 라이브러리 및 공식 로봇 모델 설치</span>
+            <button class="copy-btn" onclick="copyCode('installCode', this)">명령어 복사</button>
+          </div>
+          <pre id="installCode"># 1. 가상환경 생성 및 강화학습 핵심 패키지 설치
+pip install mujoco gymnasium stable-baselines3[extra] numpy
+
+# 2. 구글 딥마인드 공식 로봇 모델 저장소 클론
+git clone https://github.com/google-deepmind/mujoco_menagerie.git
+
+# 3. Unitree Go2 장면(Scene) XML 경로 확인
+# -> mujoco_menagerie/unitree_go2/scene.xml
+#    (바닥 평면, 조명, 12자유도 위치 제어 액추에이터 포함)</pre>
+        </div>
+
+        <div class="card">
+          <h3>📊 45차원 관찰 벡터(Observation) 6대 구성 그룹</h3>
+          <ul>
+            <li><strong>① 로컬 선속도 (3D, <code>obs[0:3]</code>):</strong> 몸통 기준 전진(<code>vx</code>), 좌우(<code>vy</code>), 수직(<code>vz</code>) 속도</li>
+            <li><strong>② 로컬 각속도 (3D, <code>obs[3:6]</code>):</strong> 롤(<code>wx</code>), 피치(<code>wy</code>), 요(<code>wz</code>) 회전 각속도</li>
+            <li><strong>③ 투영 중력 벡터 (3D, <code>obs[6:9]</code>):</strong> <code>Projected Gravity</code> — 수평일 때 <code>[0, 0, -1]</code></li>
+            <li><strong>④ 관절 각도 오차 (12D, <code>obs[9:21]</code>):</strong> 기본 기립 자세(<code>default_dof_pos</code>) 대비 12관절 편차</li>
+            <li><strong>⑤ 관절 회전 속도 (12D, <code>obs[21:33]</code>):</strong> 12개 모터의 현재 각속도(<code>qvel</code>)</li>
+            <li><strong>⑥ 직전 스텝 행동 (12D, <code>obs[33:45]</code>):</strong> 이전 명령(<code>prev_action</code>)을 기억해 부드러운 Trot 주기 형성</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: 45D Visual State & Joint Inspector + Live .py Sync ==================== -->
+    <section class="slide" data-slide="4">
+      <div class="kicker">02-B. VISUAL STATE &amp; JOINT INSPECTOR + LIVE .PY SYNC</div>
+      <h2>Unitree Go2 45차원 상태 시각화 &amp; 물리 파라미터 코드 연동</h2>
+      <p class="subtitle">
+        센서 그룹을 클릭하거나 관절·제어 슬라이더를 조작해 <code>obs[0..44]</code> 배열 변화와 <code>go2_env.py</code> / <code>train.py</code>의 실시간 코드 변경을 확인하세요.
+      </p>
+
+      <div class="s4-grid">
+        <!-- Left: Interactive SVG & 45D Array -->
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div class="obs-group-pills" id="obsGroupPills">
+              <button class="obs-pill active" onclick="selectObsGroup(0, this)">① 선속도 [0:3]</button>
+              <button class="obs-pill" onclick="selectObsGroup(1, this)">② 각속도 [3:6]</button>
+              <button class="obs-pill" onclick="selectObsGroup(2, this)">③ 중력벡터 [6:9]</button>
+              <button class="obs-pill" onclick="selectObsGroup(3, this)">④ 관절각 [9:21]</button>
+              <button class="obs-pill" onclick="selectObsGroup(4, this)">⑤ 관절속도 [21:33]</button>
+              <button class="obs-pill" onclick="selectObsGroup(5, this)">⑥ 직전행동 [33:45]</button>
+            </div>
+
+            <!-- Interactive SVG Robot Diagram -->
+            <div style="background:#060911; border:1px solid #1e293b; border-radius:10px; padding:6px;">
+              <svg id="go2Svg" viewBox="0 0 460 175" style="width:100%; height:155px; display:block;">
+                <!-- Ground Line -->
+                <line x1="20" y1="152" x2="440" y2="152" stroke="#1e293b" stroke-width="2" />
+                <line x1="20" y1="152" x2="440" y2="152" stroke="#38bdf8" stroke-width="1" stroke-dasharray="6 6" opacity="0.4" />
+
+                <!-- Velocity Vector (obs[0:3]) -->
+                <g id="svgVelGroup">
+                  <line id="svgVxArrow" x1="295" y1="68" x2="365" y2="68" stroke="#38bdf8" stroke-width="3" />
+                  <polygon id="svgVxHead" points="365,68 355,63 355,73" fill="#38bdf8" />
+                  <text id="svgVxText" x="330" y="59" fill="#38bdf8" font-size="10" font-weight="bold" text-anchor="middle">vx = 0.80 m/s</text>
+                </g>
+
+                <!-- Robot Body Group (rotates with Pitch) -->
+                <g id="svgBodyGroup" transform="translate(220, 76) rotate(0)">
+                  <!-- Rear Legs (RL, RR) -->
+                  <g id="svgRearLeg" transform="translate(-52, 8)">
+                    <line id="svgRThigh" x1="0" y1="0" x2="-14" y2="34" stroke="#64748b" stroke-width="7" stroke-linecap="round" />
+                    <line id="svgRCalf" x1="-14" y1="34" x2="4" y2="66" stroke="#475569" stroke-width="5" stroke-linecap="round" />
+                    <circle cx="0" cy="0" r="5" fill="#94a3b8" />
+                    <circle id="svgRKnee" cx="-14" cy="34" r="4.5" fill="#38bdf8" />
+                    <circle id="svgRFoot" cx="4" cy="66" r="4" fill="#34d399" />
+                  </g>
+
+                  <!-- Torso Chassis -->
+                  <rect x="-68" y="-15" width="136" height="30" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+                  <rect x="44" y="-11" width="26" height="22" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+                  <circle cx="62" cy="-3" r="3" fill="#34d399" />
+                  <text x="-8" y="4" fill="#f8fafc" font-size="11" font-weight="bold" text-anchor="middle">UNITREE GO2 (IMU)</text>
+
+                  <!-- Projected Gravity Vector (obs[6:9]) -->
+                  <g id="svgGravGroup">
+                    <line x1="0" y1="0" x2="0" y2="48" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="3 2" />
+                    <polygon points="0,52 -4,44 4,44" fill="#fbbf24" />
+                    <text x="8" y="45" fill="#fbbf24" font-size="9" font-weight="bold">g_proj</text>
+                  </g>
+
+                  <!-- Front Legs (FL, FR) -->
+                  <g id="svgFrontLeg" transform="translate(50, 8)">
+                    <line id="svgFThigh" x1="0" y1="0" x2="-14" y2="34" stroke="#94a3b8" stroke-width="7" stroke-linecap="round" />
+                    <line id="svgFCalf" x1="-14" y1="34" x2="4" y2="66" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round" />
+                    <circle id="svgFHip" cx="0" cy="0" r="5.5" fill="#38bdf8" />
+                    <circle id="svgFKnee" cx="-14" cy="34" r="5" fill="#38bdf8" />
+                    <circle id="svgFFoot" cx="4" cy="66" r="4.5" fill="#34d399" />
+                  </g>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 45D Vector Live Grid -->
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--text-muted); margin-top:6px;">
+              <span>실시간 <code>obs[0..44]</code> 상태 텐서 (노란색: 선택된 센서 그룹)</span>
+              <span id="obsGroupDesc" style="color:var(--warning); font-weight:600;">[0:3] 로컬 선속도 (vx, vy, vz)</span>
+            </div>
+            <div class="obs-array-box" id="obsArrayBox"></div>
+          </div>
+        </div>
+
+        <!-- Right: Sliders + Live .py Code Diff -->
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="slider-group" style="margin-bottom:0;">
+                <div class="slider-label">
+                  <span>몸통 Pitch 기울기</span>
+                  <strong id="s4ValPitch" style="color:var(--accent);">0.0°</strong>
+                </div>
+                <input type="range" id="s4InPitch" min="-25" max="25" step="1" value="0" oninput="updateSlide4()">
+              </div>
+
+              <div class="slider-group" style="margin-bottom:0;">
+                <div class="slider-label">
+                  <span>무릎 관절 편차 (<code>Calf</code>)</span>
+                  <strong id="s4ValCalf" style="color:var(--accent);">0.00 rad</strong>
+                </div>
+                <input type="range" id="s4InCalf" min="-0.6" max="0.6" step="0.05" value="0.0" oninput="updateSlide4()">
+              </div>
+
+              <div class="slider-group" style="margin-bottom:0;">
+                <div class="slider-label">
+                  <span>제어 주파수 (<code>control_freq</code>)</span>
+                  <strong id="s4ValFreq" style="color:var(--warning);">50 Hz (10 step)</strong>
+                </div>
+                <input type="range" id="s4InFreq" min="25" max="100" step="25" value="50" oninput="updateSlide4()">
+              </div>
+
+              <div class="slider-group" style="margin-bottom:0;">
+                <div class="slider-label">
+                  <span>행동 스케일 (<code>action_scale</code>)</span>
+                  <strong id="s4ValScale" style="color:var(--warning);">0.40 rad</strong>
+                </div>
+                <input type="range" id="s4InScale" min="0.20" max="0.65" step="0.05" value="0.40" oninput="updateSlide4()">
+              </div>
+            </div>
+          </div>
+
+          <div class="live-code-box" style="margin-top:10px; flex:1;">
+            <div class="code-header">
+              <span>go2_env.py &amp; train.py — 물리/제어 파라미터 실시간 반영</span>
+              <span class="sync-badge">7·8페이지 자동 연동</span>
+            </div>
+            <div class="live-code-body" id="s4LiveCode"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: Reward Tuning & Split-Screen Code + Motion Preview ==================== -->
+    <section class="slide" data-slide="5">
+      <div class="kicker">03. REWARD FUNCTION TUNING &amp; LIVE LOCOMOTION PREVIEW</div>
+      <h2>보상함수 튜닝 &amp; 실시간 코드·보행 모션 분할 시뮬레이터</h2>
+      <p class="subtitle">
+        좌측 슬라이더로 보상 가중치를 튜닝하면, <strong>가운데 파이썬 코드 변화</strong>와 <strong>우측 Unitree Go2 실시간 보행 움직임</strong>이 동시에 반응합니다.
+      </p>
+
+      <div class="sim-split-3">
+        <!-- Column 1: Controls -->
+        <div class="card" style="padding:12px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div class="mode-switch">
+              <button class="mode-btn active" id="modeWeightBtn" onclick="setSimMode('weight')">① 코드 가중치 튜닝</button>
+              <button class="mode-btn" id="modeStateBtn" onclick="setSimMode('state')">② 센서 상태 테스트</button>
+            </div>
+
+            <!-- Panel A: Weight Tuning (Default Active so user immediately tunes and sees motion) -->
+            <div id="panelWeight">
+              <div class="slider-group" id="grp-w-target">
+                <div class="slider-label">
+                  <span>목표 속도 (<code>self.target_vx</code>)</span>
+                  <strong id="val-w-target" style="color:var(--warning);">0.80 m/s</strong>
+                </div>
+                <input type="range" id="in-w-target" min="0.3" max="1.5" step="0.1" value="0.80" oninput="focusParam('target'); updateRewardSim()">
+              </div>
+
+              <div class="slider-group" id="grp-w-track">
+                <div class="slider-label">
+                  <span>전진 보상 가중치 (<code>w_track</code>)</span>
+                  <strong id="val-w-track" style="color:var(--warning);">2.0</strong>
+                </div>
+                <input type="range" id="in-w-track" min="0.5" max="4.0" step="0.1" value="2.0" oninput="focusParam('track'); updateRewardSim()">
+              </div>
+
+              <div class="slider-group" id="grp-w-lat">
+                <div class="slider-label">
+                  <span>좌우·회전 감점 (<code>w_lateral</code>)</span>
+                  <strong id="val-w-lat" style="color:var(--warning);">0.8</strong>
+                </div>
+                <input type="range" id="in-w-lat" min="0.0" max="2.5" step="0.1" value="0.8" oninput="focusParam('lat'); updateRewardSim()">
+              </div>
+
+              <div class="slider-group" id="grp-w-rate">
+                <div class="slider-label">
+                  <span>관절 떨림 감점 (<code>w_rate</code>)</span>
+                  <strong id="val-w-rate" style="color:var(--warning);">0.020</strong>
+                </div>
+                <input type="range" id="in-w-rate" min="0.000" max="0.100" step="0.005" value="0.020" oninput="focusParam('rate'); updateRewardSim()">
+              </div>
+
+              <div class="preset-bar">
+                <button class="preset-btn" onclick="resetWeights()">↺ 기본 가중치 복원</button>
+                <button class="preset-btn" onclick="applyWeightPreset('smooth')">🪶 부드러운 보행</button>
+                <button class="preset-btn" onclick="applyWeightPreset('sprint')">🚀 고속 직진</button>
+                <button class="preset-btn" onclick="applyWeightPreset('unstable')">⚠️ 불균형(떨림/이탈)</button>
+              </div>
+            </div>
+
+            <!-- Panel B: Sensor State Simulation -->
+            <div id="panelState" style="display:none;">
+              <div class="slider-group" id="grp-vx">
+                <div class="slider-label">
+                  <span>현재 전진 속도 (<code>vx</code>)</span>
+                  <strong id="val-vx" style="color:var(--accent);">0.80 m/s</strong>
+                </div>
+                <input type="range" id="in-vx" min="-0.4" max="1.6" step="0.05" value="0.80" oninput="focusParam('vx'); updateRewardSim()">
+              </div>
+
+              <div class="slider-group" id="grp-vy">
+                <div class="slider-label">
+                  <span>좌우 이탈·회전 (<code>vy, wz</code>)</span>
+                  <strong id="val-vy" style="color:var(--accent);">0.05</strong>
+                </div>
+                <input type="range" id="in-vy" min="0.0" max="1.5" step="0.05" value="0.05" oninput="focusParam('vy'); updateRewardSim()">
+              </div>
+
+              <div class="slider-group" id="grp-tilt">
+                <div class="slider-label">
+                  <span>몸통 기울기 (<code>proj_grav[:2]</code>)</span>
+                  <strong id="val-tilt" style="color:var(--accent);">0.02</strong>
+                </div>
+                <input type="range" id="in-tilt" min="0.0" max="0.8" step="0.02" value="0.02" oninput="focusParam('tilt'); updateRewardSim()">
+              </div>
+
+              <div class="slider-group" id="grp-act">
+                <div class="slider-label">
+                  <span>행동 급변량 (<code>Δaction</code>)</span>
+                  <strong id="val-act" style="color:var(--accent);">0.30</strong>
+                </div>
+                <input type="range" id="in-act" min="0.0" max="3.0" step="0.1" value="0.30" oninput="focusParam('act'); updateRewardSim()">
+              </div>
+
+              <div class="preset-bar">
+                <button class="preset-btn" onclick="applyPreset('ideal')">✨ 이상적 Trot</button>
+                <button class="preset-btn" onclick="applyPreset('crab')">🦀 게걸음·이탈</button>
+                <button class="preset-btn" onclick="applyPreset('tremble')">⚡ 다리 떨림</button>
+                <button class="preset-btn" onclick="applyPreset('fall')">💥 넘어짐 직전</button>
+              </div>
+            </div>
+          </div>
+
+          <button class="nav-btn" style="width:100%; margin-top:8px; padding:7px; font-size:0.78rem; background:rgba(52,211,153,0.14); border-color:var(--success); color:var(--success);" onclick="goToSlide(5)">
+            🔍 6페이지에서 전체 화면으로 보행 상세 분석 →
+          </button>
+        </div>
+
+        <!-- Column 2: Live Python Code Diff -->
+        <div class="live-code-box">
+          <div class="code-header">
+            <span>go2_env.py — 실시간 보상 수식 변화</span>
+            <button class="copy-btn" onclick="copyDynamicSnippet(this)">수식 복사</button>
+          </div>
+          <div class="live-code-body" id="liveCodeBody"></div>
+          <div class="score-summary-bar">
+            <div>
+              <div style="font-size:0.7rem; color:var(--text-muted);">1 Step 총 보상</div>
+              <div class="score-pill" id="totalReward">+1.98</div>
+            </div>
+            <div id="rewardDiagnosis" style="font-size:0.75rem; color:#cbd5e1; max-width:68%; line-height:1.38;">
+              안정적인 속보(Trot) 상태입니다.
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 3: Split-Screen Live Unitree Go2 Motion Preview -->
+        <div class="motion-preview-card">
+          <div class="code-header">
+            <span style="color:#f8fafc; font-weight:700;">🐕 Unitree Go2 실시간 보행 프리뷰</span>
+            <span class="sync-badge" id="s5GaitBadge">Trot 안정 보행</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="s5PreviewCanvas"></canvas>
+          </div>
+          <div class="telemetry-badges">
+            <div class="t-badge">
+              <span>수렴 속도</span>
+              <strong id="s5TelVx">0.80 m/s</strong>
+            </div>
+            <div class="t-badge">
+              <span>관절 떨림 지수</span>
+              <strong id="s5TelChatter">낮음 (12%)</strong>
+            </div>
+            <div class="t-badge">
+              <span>경로 직진성</span>
+              <strong id="s5TelStraight">96% (우수)</strong>
+            </div>
+            <div class="t-badge">
+              <span>보행 패턴</span>
+              <strong id="s5TelPattern">대각선 Trot</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: Dedicated Tuned Policy Locomotion Visualizer ==================== -->
+    <section class="slide" data-slide="6">
+      <div class="kicker">04. TUNED POLICY LOCOMOTION VISUALIZER (MUJOCO 3D VIEWPORT)</div>
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div>
+          <h2>튜닝된 보상함수로 학습된 Unitree Go2 실제 보행 시뮬레이터</h2>
+          <p class="subtitle" style="margin-bottom:0;">
+            5페이지에서 튜닝한 보상 가중치(<code>target_vx, w_track, w_lateral, w_rate</code>)가 실제 PPO 학습 후 어떤 보행 품질과 외란 복원력을 만들어내는지 검증합니다.
+          </p>
+        </div>
+        <span class="sync-badge" id="s6SyncSummary">⚡ 5페이지 튜닝값 실시간 동기화됨</span>
+      </div>
+
+      <!-- Toolbar: Camera Views, Overlays, Perturbation & Comparison Presets -->
+      <div class="s6-toolbar">
+        <div class="toggle-pill-group">
+          <button class="t-btn active" id="camSideBtn" onclick="setS6Camera('side', this)">📷 측면 뷰 (Side)</button>
+          <button class="t-btn" id="camIsoBtn" onclick="setS6Camera('iso', this)">🧊 쿼터 뷰 (3D Iso)</button>
+          <button class="t-btn" id="camRearBtn" onclick="setS6Camera('rear', this)">🎯 후면 추적 (Rear)</button>
+        </div>
+
+        <div class="toggle-pill-group">
+          <button class="t-btn active" id="ovTrajBtn" onclick="toggleS6Overlay('traj', this)">〰️ 발끝 궤적</button>
+          <button class="t-btn active" id="ovGrfBtn" onclick="toggleS6Overlay('grf', this)">⬆️ 지면 반력(GRF)</button>
+          <button class="t-btn" id="ovTorqueBtn" onclick="toggleS6Overlay('torque', this)">🔥 관절 토크 히트맵</button>
+          <button class="t-btn danger" onclick="triggerS6Push()">💥 측면 외란 주입 (60N Push)</button>
+        </div>
+
+        <div class="toggle-pill-group">
+          <button class="t-btn active" id="cmpTunedBtn" onclick="setS6Mode('tuned', this)">✅ 현재 5페이지 튜닝값</button>
+          <button class="t-btn" id="cmpUntunedBtn" onclick="setS6Mode('untuned', this)">❌ 비교: 미튜닝(불안정)</button>
+          <button class="t-btn" id="cmpIdealBtn" onclick="setS6Mode('ideal', this)">⭐ 비교: 이상적 1.0m/s</button>
+        </div>
+      </div>
+
+      <!-- Main 2-Column Viewport -->
+      <div class="s6-layout">
+        <!-- Left: Large MuJoCo-style 3D-projected Canvas -->
+        <div class="code-container" style="min-height:330px;">
+          <div class="code-header">
+            <span id="s6ViewportLabel">MuJoCo Scene: unitree_go2/scene.xml — Real-time Policy Rollout (50Hz)</span>
+            <span id="s6PushStatus" style="color:var(--success); font-weight:700;">외란 상태: 안정</span>
+          </div>
+          <div class="canvas-box" style="flex:1; min-height:295px;">
+            <canvas id="s6MainCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Right: Real-time Telemetry Charts & AI Behavioral Diagnosis -->
+        <div class="s6-charts-panel">
+          <!-- Chart 1: Velocity Tracking -->
+          <div class="mini-chart-card">
+            <div class="mini-chart-title">
+              <span>📈 전진 속도 추종 (<code>vx</code> vs <code>target_vx</code>)</span>
+              <span id="s6ChartVxVal" style="color:var(--accent);">0.80 / 0.80 m/s</span>
+            </div>
+            <div style="height:68px; width:100%;">
+              <canvas id="s6VxChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 2: Body Roll / Pitch Stability -->
+          <div class="mini-chart-card">
+            <div class="mini-chart-title">
+              <span>🧭 몸통 자세 안정도 (Roll / Pitch 각도)</span>
+              <span id="s6ChartAttVal" style="color:var(--warning);">Roll 0.4° / Pitch 0.8°</span>
+            </div>
+            <div style="height:68px; width:100%;">
+              <canvas id="s6AttChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Gait Contact Phase Diagram -->
+          <div class="mini-chart-card">
+            <div class="mini-chart-title">
+              <span>🐾 4다리 접지 위상 (대각선 Trot 교차 확인)</span>
+              <span id="s6GaitFreq" style="color:var(--success);">2.6 Hz Trot</span>
+            </div>
+            <div class="gait-bars">
+              <div class="leg-box">
+                <strong>FL (전좌)</strong>
+                <div class="leg-indicator" id="legIndFL"></div>
+              </div>
+              <div class="leg-box">
+                <strong>FR (전우)</strong>
+                <div class="leg-indicator" id="legIndFR"></div>
+              </div>
+              <div class="leg-box">
+                <strong>RL (후좌)</strong>
+                <div class="leg-indicator" id="legIndRL"></div>
+              </div>
+              <div class="leg-box">
+                <strong>RR (후우)</strong>
+                <div class="leg-indicator" id="legIndRR"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Behavioral Analysis Summary -->
+          <div class="mini-chart-card" style="border-left:3px solid var(--accent); flex:1;">
+            <div class="mini-chart-title">
+              <span style="color:var(--accent);">🤖 튜닝 가중치 기반 보행 거동 분석</span>
+            </div>
+            <p id="s6BehaviorAnalysis" style="font-size:0.78rem; color:#cbd5e1; line-height:1.48;">
+              분석 로딩 중...
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: Complete go2_env.py Source Code ==================== -->
+    <section class="slide" data-slide="7">
+      <div class="kicker">05. FULL GYMNASIUM ENVIRONMENT SOURCE CODE</div>
+      <h2>실행 가능한 전체 환경 코드 (<code>go2_env.py</code>)</h2>
+      <p class="subtitle">
+        4페이지의 제어 주기·행동 스케일과 5페이지에서 튜닝한 목표 속도·보상 가중치가 노란색 토큰으로 실시간 반영되어 있습니다.
+      </p>
+
+      <div class="code-container">
+        <div class="code-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span>go2_env.py (45차원 로컬 관찰 + 5대 Trot 안정화 보상)</span>
+            <span class="sync-badge" id="envSyncBadge">⚡ 4·5페이지 튜닝값 실시간 연동 중</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="copy-btn" style="background:rgba(251,191,36,0.12); color:var(--warning); border-color:rgba(251,191,36,0.35);" onclick="resetAllParams()">전체 기본값 초기화</button>
+            <button class="copy-btn" onclick="copyCode('envFullCode', this)">전체 코드 복사</button>
+          </div>
+        </div>
+        <pre id="envFullCode"></pre>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: train.py & test.py Source Code ==================== -->
+    <section class="slide" data-slide="8">
+      <div class="kicker">06. PARALLEL PPO TRAINING &amp; MUJOCO 3D VIEWER</div>
+      <h2>병렬 PPO 학습(<code>train.py</code>) 및 3D 뷰어 검증(<code>test.py</code>)</h2>
+      <p class="subtitle">
+        4페이지의 제어 주파수(<code>control_freq</code>)에 맞춘 50Hz 제어 루프 주기와 5페이지의 목표 속도에 맞춘 권장 학습 스텝 수가 자동 동기화됩니다.
+      </p>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchCodeTab('train', this)">train.py (병렬 PPO 학습)</button>
+        <button class="tab-btn" onclick="switchCodeTab('test', this)">test.py (MuJoCo 3D 뷰어 실행)</button>
+      </div>
+
+      <div class="code-container" id="tab-train">
+        <div class="code-header">
+          <span>train.py — 병렬 환경(n_envs=4) 기반 PPO 훈련</span>
+          <button class="copy-btn" onclick="copyCode('trainCode', this)">코드 복사</button>
+        </div>
+        <pre id="trainCode"></pre>
+      </div>
+
+      <div class="code-container" id="tab-test" style="display:none;">
+        <div class="code-header">
+          <span>test.py — 학습된 정책 로드 및 실시간 3D 뷰어 검증</span>
+          <button class="copy-btn" onclick="copyCode('testCode', this)">코드 복사</button>
+        </div>
+        <pre id="testCode"></pre>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: Troubleshooting Guide ==================== -->
+    <section class="slide" data-slide="9">
+      <div class="kicker">07. REINFORCEMENT LEARNING TROUBLESHOOTING</div>
+      <h2>학습 증상별 보상함수 처방 및 원클릭 적용 가이드</h2>
+      <p class="subtitle">
+        실제 학습 중 흔히 겪는 4가지 실패 패턴의 원인을 진단하고, 아래 버튼으로 <strong>처방 가중치를 5·6페이지 시뮬레이터에 즉시 적용</strong>해 보세요.
+      </p>
+
+      <div class="grid-2">
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <h3>🦘 증상 1: 네 발을 동시에 깡충뛰기(Pronking)만 할 때</h3>
+            <p><strong>원인:</strong> 상하 수직 속도(<code>vz</code>) 및 기울기 억제보다 전진 속도 보상만 쫓을 때 발생합니다.</p>
+            <p style="margin-top:6px; color:var(--accent);"><strong>해결책:</strong> <code>w_lateral</code>(자세·이탈 감점)을 <code>1.4</code>로 높이고 목표 속도를 안정 구간으로 조율합니다.</p>
+          </div>
+          <button class="preset-btn" style="margin-top:12px; border-color:var(--accent); color:var(--accent);" onclick="applyRxAndJump(0.7, 2.0, 1.4, 0.03)">
+            ⚡ 이 처방값 5·6페이지에 적용하기 →
+          </button>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <h3>⚡ 증상 2: 다리를 미세하게 부르르 떨 때 (High-Freq Chatter)</h3>
+            <p><strong>원인:</strong> 행동 변화량(<code>action - prev_action</code>) 감점 계수(<code>w_rate</code>)가 너무 작아 고주파 모터 진동이 발생합니다.</p>
+            <p style="margin-top:6px; color:var(--accent);"><strong>해결책:</strong> <code>w_rate</code> 가중치를 <code>0.020</code>에서 <code>0.065</code> 수준으로 상향 조정합니다.</p>
+          </div>
+          <button class="preset-btn" style="margin-top:12px; border-color:var(--accent); color:var(--accent);" onclick="applyRxAndJump(0.8, 2.0, 0.9, 0.065)">
+            ⚡ 이 처방값 5·6페이지에 적용하기 →
+          </button>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <h3>🐢 증상 3: 제자리에 서서 버티기만 할 때 (Standing Still)</h3>
+            <p><strong>원인:</strong> 감점 항목 합계가 전진 보상보다 커서 움직이지 않는 것을 최적 정책으로 오판한 경우입니다.</p>
+            <p style="margin-top:6px; color:var(--accent);"><strong>해결책:</strong> 전진 속도 보상 가중치(<code>w_track</code>)를 <code>3.2</code>로 높여 전진 동기를 강화합니다.</p>
+          </div>
+          <button class="preset-btn" style="margin-top:12px; border-color:var(--accent); color:var(--accent);" onclick="applyRxAndJump(0.9, 3.2, 0.7, 0.02)">
+            ⚡ 이 처방값 5·6페이지에 적용하기 →
+          </button>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <h3>🖥️ 증상 4: macOS에서 MuJoCo 뷰어 창이 안 열릴 때</h3>
+            <p><strong>원인:</strong> macOS의 메인 스레드 GUI 제약으로 일반 <code>python</code> 명령어로는 패시브 뷰어 창이 차단됩니다.</p>
+            <p style="margin-top:6px; color:var(--accent);"><strong>해결책:</strong> 터미널에서 <code>python test.py</code> 대신 <code>mjpython test.py</code> 명령어로 실행합니다.</p>
+          </div>
+          <button class="preset-btn" style="margin-top:12px; border-color:var(--success); color:var(--success);" onclick="goToSlide(7)">
+            📋 8페이지 test.py 실행 코드 확인하기 →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: Practical Step-by-Step Checklist ==================== -->
+    <section class="slide" data-slide="10">
+      <div class="kicker">08. HANDS-ON IMPLEMENTATION CHECKLIST</div>
+      <h2>Unitree Go2 강화학습 실전 구축 체크리스트</h2>
+      <p class="subtitle">
+        아래 단계별 항목을 클릭해 완료 체크하면서, 환경 구축부터 커스텀 보상함수 튜닝 및 조이스틱 속도 제어 확장까지 완성해 보세요.
+      </p>
+
+      <div style="max-width: 840px; width: 100%;">
+        <div class="checklist-item checked" onclick="toggleCheck(this)">
+          <div class="checkbox-box">✓</div>
+          <div><strong>Step 1.</strong> <code>mujoco_menagerie</code> 클론 및 <code>unitree_go2/scene.xml</code> 경로 정상 로드 확인</div>
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+          <div class="checkbox-box">✓</div>
+          <div><strong>Step 2.</strong> 4·5페이지 시뮬레이터로 <code>target_vx</code> 및 보상 가중치 튜닝 후 6페이지 보행 뷰어 검증</div>
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+          <div class="checkbox-box">✓</div>
+          <div><strong>Step 3.</strong> 7페이지의 동기화된 <code>go2_env.py</code> 저장 및 <code>env.reset() / env.step()</code> 단독 테스트</div>
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+          <div class="checkbox-box">✓</div>
+          <div><strong>Step 4.</strong> 8페이지의 <code>train.py</code> 실행 후 TensorBoard에서 <code>ep_rew_mean</code> 상승 추이 확인</div>
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+          <div class="checkbox-box">✓</div>
+          <div><strong>Step 5.</strong> <code>test.py</code>(macOS는 <code>mjpython</code>)로 3D 뷰어에서 대각선 다리 교차(Trot) 보행 확인</div>
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+          <div class="checkbox-box">✓</div>
+          <div><strong>Step 6 (심화).</strong> 45차원 관찰 공간에 목표 속도 명령(<code>cmd_vx, cmd_vy, cmd_wz</code>) 3차원을 추가해 48차원 전방향 조이스틱 제어 도전</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer Navigation -->
+  <footer>
+    <button class="nav-btn" id="prevBtn" onclick="changeSlide(-1)">← 이전 슬라이드</button>
+    <div class="hint-key">키보드 ← / → 방향키 또는 상단 점(Dot) 클릭으로 이동</div>
+    <button class="nav-btn" id="nextBtn" onclick="changeSlide(1)">다음 슬라이드 →</button>
+  </footer>
+
+  <script>
+    // ==================== GLOBAL SHARED STATE (SYNCED ACROSS SLIDES 4, 5, 6, 7, 8) ====================
+    const appState = {
+      // Slide 4 params
+      pitchDeg: 0,
+      calfOffset: 0.0,
+      controlFreq: 50,
+      actionScale: 0.40,
+      obsGroup: 0,
+
+      // Slide 5 Reward & Sensor params
+      simMode: 'weight',
+      targetVx: 0.80,
+      wTrack: 2.0,
+      wLateral: 0.8,
+      wRate: 0.020,
+
+      // Sensor test values (Mode 2 on Slide 5)
+      sensVx: 0.80,
+      sensVy: 0.05,
+      sensTilt: 0.02,
+      sensAct: 0.30,
+      focusedParam: 'target',
+
+      // Slide 6 Locomotion Visualizer settings
+      s6Camera: 'side',     // 'side' | 'iso' | 'rear'
+      s6Overlays: { traj: true, grf: true, torque: false },
+      s6Mode: 'tuned',      // 'tuned' | 'untuned' | 'ideal'
+      pushForce: 0.0        // decaying lateral push impulse
+    };
+
+    // ==================== SLIDE NAVIGATION ====================
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const totalSlides = slides.length;
+    let currentSlide = 0;
+
+    function initNavigation() {
+      const dotsContainer = document.getElementById('navDots');
+      dotsContainer.innerHTML = '';
+      for (let i = 0; i < totalSlides; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (i === 0 ? ' active' : '');
+        dot.title = `${i + 1}페이지로 이동`;
+        dot.onclick = () => goToSlide(i);
+        dotsContainer.appendChild(dot);
+      }
+      updateSlideUI();
+    }
+
+    function goToSlide(index) {
+      if (index < 0 || index >= totalSlides) return;
+      currentSlide = index;
+      updateSlideUI();
+      // Resize canvases cleanly when entering Slide 5 or 6
+      setTimeout(resizeAllCanvases, 60);
+    }
+
+    function changeSlide(delta) {
+      goToSlide(currentSlide + delta);
+    }
+
+    function updateSlideUI() {
+      slides.forEach((s, idx) => {
+        s.classList.remove('active', 'prev');
+        if (idx === currentSlide) {
+          s.classList.add('active');
+        } else if (idx < currentSlide) {
+          s.classList.add('prev');
+        }
+      });
+
+      const dots = document.querySelectorAll('.dot');
+      dots.forEach((d, idx) => d.classList.toggle('active', idx === currentSlide));
+
+      document.getElementById('slideCounter').textContent = `${currentSlide + 1} / ${totalSlides}`;
+      document.getElementById('prevBtn').disabled = currentSlide === 0;
+      document.getElementById('nextBtn').disabled = currentSlide === totalSlides - 1;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight') changeSlide(1);
+      if (e.key === 'ArrowLeft') changeSlide(-1);
+    });
+
+    // ==================== SLIDE 2: ARCHITECTURE INTERACTION ====================
+    const archDetails = [
+      {
+        title: '🧠 1. PPO Policy (Stable-Baselines3 MlpPolicy)',
+        body: `• <strong>입력(Observation):</strong> Gymnasium으로부터 45개의 연속된 로컬 센서 실수 배열(<code>float32[45]</code>)을 전달받습니다.<br>
+               • <strong>출력(Action):</strong> 다리 4개 × 관절 3개 = <strong>12개 모터의 정규화된 목표 각도 오프셋(-1.0 ~ 1.0)</strong>을 추론합니다.<br>
+               • <strong>제어 주기:</strong> 0.02초(50Hz)마다 새로운 행동을 결정하며, 이 행동은 물리 서브스텝 동안 유지됩니다.`
+      },
+      {
+        title: '⚙️ 2. Action Scale & PD 위치 제어 변환',
+        body: `• <strong>수식:</strong> <code>target_q = default_dof_pos + action * action_scale</code><br>
+               • 신경망의 무작위 초기 출력(-1~1)이 관절 가동 한계를 넘지 않도록 <code>action_scale</code>(기본 0.40 rad)을 곱해 기본 기립 자세 주변의 안전한 목표 각도로 변환합니다.<br>
+               • 변환된 <code>target_q</code>는 MuJoCo 액추에이터(<code>data.ctrl</code>)로 인가됩니다.`
+      },
+      {
+        title: '🐕 3. MuJoCo 500Hz 물리 엔진 적분 (Substeps)',
+        body: `• <strong>물리 타임스텝:</strong> <code>model.opt.timestep = 0.002s</code> (500Hz)로 지면 접촉력, 마찰 원뿔, 관절 토크를 정밀 계산합니다.<br>
+               • <strong>프레임 스킵(Substeps):</strong> 50Hz 제어 주기(0.02s)를 맞추기 위해 한 번의 <code>env.step()</code> 내부에서 <code>mj_step()</code>을 <strong>10회 반복</strong> 실행합니다.`
+      },
+      {
+        title: '📡 4. 45차원 로컬 관찰 공간(Observation) 추출',
+        body: `• 월드 좌표계 속도(<code>qvel[:3]</code>)를 몸통 쿼터니언의 역회전 행렬(<code>R^T</code>)로 투영해 <strong>로봇 정면 기준 로컬 속도</strong>로 변환합니다.<br>
+               • 중력 벡터 <code>[0, 0, -1]</code> 역시 로컬 좌표계로 투영하여 IMU 기울기 센서 역할을 수행합니다.`
+      },
+      {
+        title: '🏆 5. 다목적 보상 채점 & PPO 가중치 업데이트',
+        body: `• <strong>보상 합산:</strong> <code>reward = w_track * rew_vel - w_lateral * pen_lat - w_rate * pen_rate - pen_tilt</code><br>
+               • 2048 스텝마다 수집된 경험 버퍼로 어드밴티지(GAE)를 계산하고, 클리핑된 대리 목적 함수로 신경망을 업데이트합니다.`
+      }
+    ];
+
+    function selectArch(idx, el) {
+      document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+      el.classList.add('selected');
+      const d = archDetails[idx];
+      document.getElementById('archDetail').innerHTML = `
+        <h3 style="color:var(--accent); margin-bottom:8px;">${d.title}</h3>
+        <p style="color:#e2e8f0; line-height:1.6; font-size:0.9rem;">${d.body}</p>
+      `;
+    }
+
+    // ==================== SLIDE 4: 45D INSPECTOR & .PY CODE SYNC ====================
+    const obsGroupsMeta = [
+      { range: [0, 3], desc: '[0:3] 로컬 선속도 (vx, vy, vz)' },
+      { range: [3, 6], desc: '[3:6] 로컬 각속도 (wx, wy, wz)' },
+      { range: [6, 9], desc: '[6:9] 투영 중력 벡터 (gx, gy, gz)' },
+      { range: [9, 21], desc: '[9:21] 12개 관절 각도 오차 (q - q_default)' },
+      { range: [21, 33], desc: '[21:33] 12개 관절 회전 각속도 (qvel)' },
+      { range: [33, 45], desc: '[33:45] 직전 스텝 행동 명령 (prev_action)' }
+    ];
+
+    function selectObsGroup(idx, el) {
+      appState.obsGroup = idx;
+      document.querySelectorAll('.obs-pill').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+      updateSlide4();
+    }
+
+    function updateSlide4() {
+      appState.pitchDeg = Number(document.getElementById('s4InPitch').value);
+      appState.calfOffset = Number(document.getElementById('s4InCalf').value);
+      appState.controlFreq = Number(document.getElementById('s4InFreq').value);
+      appState.actionScale = Number(document.getElementById('s4InScale').value);
+
+      const substeps = Math.round(500 / appState.controlFreq);
+
+      document.getElementById('s4ValPitch').textContent = `${appState.pitchDeg.toFixed(1)}°`;
+      document.getElementById('s4ValCalf').textContent = `${appState.calfOffset.toFixed(2)} rad`;
+      document.getElementById('s4ValFreq').textContent = `${appState.controlFreq} Hz (${substeps} step)`;
+      document.getElementById('s4ValScale').textContent = `${appState.actionScale.toFixed(2)} rad`;
+
+      // Update SVG diagram
+      const bodyGrp = document.getElementById('svgBodyGroup');
+      bodyGrp.setAttribute('transform', `translate(220, 76) rotate(${appState.pitchDeg})`);
+
+      const kneeShift = appState.calfOffset * 22;
+      const footShift = appState.calfOffset * 34;
+      document.getElementById('svgFThigh').setAttribute('x2', -14 - kneeShift * 0.4);
+      document.getElementById('svgFCalf').setAttribute('x1', -14 - kneeShift * 0.4);
+      document.getElementById('svgFCalf').setAttribute('x2', 4 + footShift);
+      document.getElementById('svgFKnee').setAttribute('cx', -14 - kneeShift * 0.4);
+      document.getElementById('svgFFoot').setAttribute('cx', 4 + footShift);
+
+      document.getElementById('svgRThigh').setAttribute('x2', -14 - kneeShift * 0.4);
+      document.getElementById('svgRCalf').setAttribute('x1', -14 - kneeShift * 0.4);
+      document.getElementById('svgRCalf').setAttribute('x2', 4 + footShift);
+      document.getElementById('svgRKnee').setAttribute('cx', -14 - kneeShift * 0.4);
+      document.getElementById('svgRFoot').setAttribute('cx', 4 + footShift);
+
+      document.getElementById('svgVxText').textContent = `vx = ${appState.targetVx.toFixed(2)} m/s`;
+
+      // Build 45D values
+      const pitchRad = (appState.pitchDeg * Math.PI) / 180;
+      const obs = new Array(45).fill(0);
+      obs[0] = appState.targetVx;
+      obs[1] = 0.02;
+      obs[2] = -0.01;
+      obs[3] = 0.01;
+      obs[4] = pitchRad * 0.8;
+      obs[5] = 0.00;
+      obs[6] = Math.sin(pitchRad);
+      obs[7] = 0.00;
+      obs[8] = -Math.cos(pitchRad);
+
+      for (let i = 0; i < 12; i++) {
+        const isCalf = (i % 3 === 2);
+        obs[9 + i] = isCalf ? appState.calfOffset : (i % 3 === 1 ? -appState.calfOffset * 0.5 : 0.0);
+        obs[21 + i] = isCalf ? appState.calfOffset * 2.1 : 0.05;
+        obs[33 + i] = isCalf ? (appState.calfOffset / appState.actionScale) : 0.0;
+      }
+
+      const meta = obsGroupsMeta[appState.obsGroup];
+      document.getElementById('obsGroupDesc').textContent = meta.desc;
+
+      const box = document.getElementById('obsArrayBox');
+      box.innerHTML = obs.map((v, idx) => {
+        const isHl = idx >= meta.range[0] && idx < meta.range[1];
+        return `<div class="obs-cell ${isHl ? 'hl' : ''}" title="obs[${idx}]">${v.toFixed(2)}</div>`;
+      }).join('');
+
+      // Live .py code diff on Slide 4
+      document.getElementById('s4LiveCode').innerHTML = `
+        <div class="code-line"># 1. go2_env.py — 제어 주기 및 관절 행동 스케일</div>
+        <div class="code-line highlight-line">self.substeps = <span class="val-token">${substeps}</span>  # 500Hz / ${appState.controlFreq}Hz 제어 주기</div>
+        <div class="code-line highlight-line">self.action_scale = <span class="val-token">${appState.actionScale.toFixed(2)}</span>  # 최대 목표 관절 오프셋(rad)</div>
+        <div class="code-line">target_q = self.default_dof_pos + action * self.action_scale</div>
+        <div class="code-line">&nbsp;</div>
+        <div class="code-line"># 2. test.py — 실시간 동기화 루프 간격</div>
+        <div class="code-line highlight-line">control_dt = <span class="val-token">${(1.0 / appState.controlFreq).toFixed(4)}</span>  # 1.0 / ${appState.controlFreq}Hz</div>
+      `;
+
+      syncAllCodeSlides();
+    }
+
+    // ==================== SLIDE 5: REWARD TUNING & LIVE CODE DIFF ====================
+    function setSimMode(mode) {
+      appState.simMode = mode;
+      document.getElementById('modeWeightBtn').classList.toggle('active', mode === 'weight');
+      document.getElementById('modeStateBtn').classList.toggle('active', mode === 'state');
+      document.getElementById('panelWeight').style.display = mode === 'weight' ? 'block' : 'none';
+      document.getElementById('panelState').style.display = mode === 'state' ? 'block' : 'none';
+      updateRewardSim();
+    }
+
+    function focusParam(key) {
+      appState.focusedParam = key;
+      document.querySelectorAll('#panelWeight .slider-group, #panelState .slider-group').forEach(g => g.classList.remove('focused'));
+      const map = {
+        target: 'grp-w-target', track: 'grp-w-track', lat: 'grp-w-lat', rate: 'grp-w-rate',
+        vx: 'grp-vx', vy: 'grp-vy', tilt: 'grp-tilt', act: 'grp-act'
+      };
+      if (map[key] && document.getElementById(map[key])) {
+        document.getElementById(map[key]).classList.add('focused');
+      }
+    }
+
+    function resetWeights() {
+      document.getElementById('in-w-target').value = 0.80;
+      document.getElementById('in-w-track').value = 2.0;
+      document.getElementById('in-w-lat').value = 0.8;
+      document.getElementById('in-w-rate').value = 0.020;
+      updateRewardSim();
+    }
+
+    function applyWeightPreset(type) {
+      if (type === 'smooth') {
+        document.getElementById('in-w-target').value = 0.70;
+        document.getElementById('in-w-track').value = 2.2;
+        document.getElementById('in-w-lat').value = 1.4;
+        document.getElementById('in-w-rate').value = 0.065;
+      } else if (type === 'sprint') {
+        document.getElementById('in-w-target').value = 1.30;
+        document.getElementById('in-w-track').value = 3.2;
+        document.getElementById('in-w-lat').value = 1.1;
+        document.getElementById('in-w-rate').value = 0.025;
+      } else if (type === 'unstable') {
+        document.getElementById('in-w-target').value = 1.20;
+        document.getElementById('in-w-track').value = 1.2;
+        document.getElementById('in-w-lat').value = 0.1;
+        document.getElementById('in-w-rate').value = 0.000;
+      }
+      updateRewardSim();
+    }
+
+    function applyPreset(type) {
+      if (type === 'ideal') {
+        document.getElementById('in-vx').value = 0.80;
+        document.getElementById('in-vy').value = 0.04;
+        document.getElementById('in-tilt').value = 0.02;
+        document.getElementById('in-act').value = 0.25;
+      } else if (type === 'crab') {
+        document.getElementById('in-vx').value = 0.55;
+        document.getElementById('in-vy').value = 0.95;
+        document.getElementById('in-tilt').value = 0.12;
+        document.getElementById('in-act').value = 0.50;
+      } else if (type === 'tremble') {
+        document.getElementById('in-vx').value = 0.75;
+        document.getElementById('in-vy').value = 0.10;
+        document.getElementById('in-tilt').value = 0.06;
+        document.getElementById('in-act').value = 2.40;
+      } else if (type === 'fall') {
+        document.getElementById('in-vx').value = -0.15;
+        document.getElementById('in-vy').value = 1.10;
+        document.getElementById('in-tilt').value = 0.68;
+        document.getElementById('in-act').value = 2.80;
+      }
+      updateRewardSim();
+    }
+
+    function applyRxAndJump(tvx, wt, wl, wr) {
+      document.getElementById('in-w-target').value = tvx;
+      document.getElementById('in-w-track').value = wt;
+      document.getElementById('in-w-lat').value = wl;
+      document.getElementById('in-w-rate').value = wr;
+      setSimMode('weight');
+      updateRewardSim();
+      goToSlide(4); // Jump to Slide 5 (0-indexed 4)
+    }
+
+    function resetAllParams() {
+      document.getElementById('s4InPitch').value = 0;
+      document.getElementById('s4InCalf').value = 0.0;
+      document.getElementById('s4InFreq').value = 50;
+      document.getElementById('s4InScale').value = 0.40;
+      resetWeights();
+      updateSlide4();
+    }
+
+    // Derive expected learned policy behavior from tuned weights
+    function computeLearnedGaitProfile(tvx, wt, wl, wr) {
+      // Forward drive factor: compares w_track against hesitation threshold
+      const driveRatio = Math.min(1.15, Math.max(0.18, (wt / 1.9) * 0.92));
+      const actualVx = tvx * driveRatio;
+
+      // High-frequency joint chatter decreases as w_rate increases
+      const chatter = Math.max(0.03, Math.min(1.0, Math.exp(-wr * 42)));
+
+      // Lateral sway / yaw drift decreases as w_lateral increases
+      const sway = Math.max(0.04, Math.min(1.0, Math.exp(-wl * 1.35)));
+
+      // Pitch/bounce instability when speed is high but lateral/orientation penalty is weak
+      const pitchWobble = Math.max(0.05, Math.min(1.0, (tvx / 1.2) * (1.1 - Math.min(0.95, wl * 0.55))));
+
+      // Overall stability index (0..100)
+      const stability = Math.round(Math.max(25, Math.min(99, 100 - chatter * 28 - sway * 32 - (driveRatio < 0.5 ? 20 : 0))));
+
+      return { actualVx, chatter, sway, pitchWobble, stability };
+    }
+
+    function updateRewardSim() {
+      appState.targetVx = Number(document.getElementById('in-w-target').value);
+      appState.wTrack = Number(document.getElementById('in-w-track').value);
+      appState.wLateral = Number(document.getElementById('in-w-lat').value);
+      appState.wRate = Number(document.getElementById('in-w-rate').value);
+
+      appState.sensVx = Number(document.getElementById('in-vx').value);
+      appState.sensVy = Number(document.getElementById('in-vy').value);
+      appState.sensTilt = Number(document.getElementById('in-tilt').value);
+      appState.sensAct = Number(document.getElementById('in-act').value);
+
+      // Update slider text labels
+      document.getElementById('val-w-target').textContent = `${appState.targetVx.toFixed(2)} m/s`;
+      document.getElementById('val-w-track').textContent = appState.wTrack.toFixed(1);
+      document.getElementById('val-w-lat').textContent = appState.wLateral.toFixed(1);
+      document.getElementById('val-w-rate').textContent = appState.wRate.toFixed(3);
+
+      document.getElementById('val-vx').textContent = `${appState.sensVx.toFixed(2)} m/s`;
+      document.getElementById('val-vy').textContent = appState.sensVy.toFixed(2);
+      document.getElementById('val-tilt').textContent = appState.sensTilt.toFixed(2);
+      document.getElementById('val-act').textContent = appState.sensAct.toFixed(2);
+
+      // Calculate 1-step reward
+      const vxEval = appState.simMode === 'weight' ? appState.targetVx * 0.96 : appState.sensVx;
+      const vyEval = appState.simMode === 'weight' ? 0.05 : appState.sensVy;
+      const tiltEval = appState.simMode === 'weight' ? 0.03 : appState.sensTilt;
+      const actEval = appState.simMode === 'weight' ? 0.35 : appState.sensAct;
+
+      const velErrSq = Math.pow(appState.targetVx - vxEval, 2);
+      const rTrack = appState.wTrack * Math.exp(-velErrSq / 0.25);
+      const pLat = appState.wLateral * (vyEval * vyEval);
+      const pTilt = 1.5 * (tiltEval * tiltEval);
+      const pRate = appState.wRate * (actEval * actEval);
+      const totalRew = rTrack - pLat - pTilt - pRate;
+
+      const scoreEl = document.getElementById('totalReward');
+      scoreEl.textContent = (totalRew >= 0 ? '+' : '') + totalRew.toFixed(2);
+      scoreEl.style.color = totalRew > 1.2 ? 'var(--success)' : (totalRew > 0 ? 'var(--warning)' : 'var(--danger)');
+
+      // Live Python snippet on Slide 5
+      const f = appState.focusedParam;
+      document.getElementById('liveCodeBody').innerHTML = `
+        <div class="code-line"># go2_env.py — step() 보상 계산 블록</div>
+        <div class="code-line ${f==='target'||f==='vx'?'highlight-line':''}">vel_err = (<span class="val-token">${appState.targetVx.toFixed(2)}</span> - local_vx) ** 2</div>
+        <div class="code-line ${f==='track'?'highlight-line':''}">rew_track = <span class="val-token">${appState.wTrack.toFixed(1)}</span> * np.exp(-vel_err / 0.25)  # +${rTrack.toFixed(2)}</div>
+        <div class="code-line ${f==='lat'||f==='vy'?'highlight-line':''}">pen_lat = <span class="val-token">${appState.wLateral.toFixed(1)}</span> * (local_vy**2 + 0.5*wz**2)  # -${pLat.toFixed(2)}</div>
+        <div class="code-line ${f==='tilt'?'highlight-line':''}">pen_tilt = 1.5 * np.sum(proj_grav[:2]**2)  # -${pTilt.toFixed(2)}</div>
+        <div class="code-line ${f==='rate'||f==='act'?'highlight-line':''}">pen_rate = <span class="val-token">${appState.wRate.toFixed(3)}</span> * np.sum((action - prev_act)**2)  # -${pRate.toFixed(3)}</div>
+        <div class="code-line" style="margin-top:4px; color:#38bdf8; font-weight:700;">reward = rew_track - pen_lat - pen_tilt - pen_rate  # = ${totalRew.toFixed(2)}</div>
+      `;
+
+      // Update Slide 5 Motion Preview Telemetry Badges
+      const prof = computeLearnedGaitProfile(appState.targetVx, appState.wTrack, appState.wLateral, appState.wRate);
+      document.getElementById('s5TelVx').textContent = `${prof.actualVx.toFixed(2)} m/s`;
+
+      const chatterPct = Math.round(prof.chatter * 100);
+      const chatterEl = document.getElementById('s5TelChatter');
+      chatterEl.textContent = chatterPct > 55 ? `심함 (${chatterPct}%)` : (chatterPct > 28 ? `보통 (${chatterPct}%)` : `낮음 (${chatterPct}%)`);
+      chatterEl.style.color = chatterPct > 55 ? 'var(--danger)' : (chatterPct > 28 ? 'var(--warning)' : 'var(--success)');
+
+      const straightPct = Math.round((1 - prof.sway * 0.85) * 100);
+      const straightEl = document.getElementById('s5TelStraight');
+      straightEl.textContent = straightPct < 60 ? `${straightPct}% (사행/이탈)` : `${straightPct}% (직진)`;
+      straightEl.style.color = straightPct < 60 ? 'var(--danger)' : 'var(--success)';
+
+      const gaitBadge = document.getElementById('s5GaitBadge');
+      const diagEl = document.getElementById('rewardDiagnosis');
+      if (chatterPct > 60) {
+        gaitBadge.textContent = '⚠️ 고주파 관절 떨림';
+        diagEl.textContent = 'w_rate가 너무 작아 모터가 고주파로 떨며 에너지를 낭비합니다. w_rate를 0.04 이상으로 높여보세요.';
+      } else if (straightPct < 60) {
+        gaitBadge.textContent = '🦀 좌우 사행·경로 이탈';
+        diagEl.textContent = 'w_lateral 감점이 약해 로봇이 직진하지 못하고 좌우로 비틀거립니다. w_lateral을 1.0 이상으로 높이세요.';
+      } else if (appState.wTrack < 1.1) {
+        gaitBadge.textContent = '🐢 전진 동기 부족(저속)';
+        diagEl.textContent = 'w_track 가중치가 낮아 목표 속도에 도달하지 못하고 소극적으로 걷습니다.';
+      } else {
+        gaitBadge.textContent = '✨ 안정적 Trot 보행';
+        diagEl.textContent = `목표 속도 ${appState.targetVx.toFixed(2)}m/s를 안정적으로 추종하며 대각선 다리 교차(Trot)가 형성됩니다.`;
+      }
+
+      // Sync Slide 4 vx display & Slide 6, 7, 8
+      document.getElementById('svgVxText').textContent = `vx = ${appState.targetVx.toFixed(2)} m/s`;
+      updateSlide6Diagnosis();
+      syncAllCodeSlides();
+    }
+
+    function copyDynamicSnippet(btn) {
+      const text = `vel_err = (${appState.targetVx.toFixed(2)} - local_vx) ** 2
+rew_track = ${appState.wTrack.toFixed(1)} * np.exp(-vel_err / 0.25)
+pen_lat = ${appState.wLateral.toFixed(1)} * (local_vy**2 + 0.5*wz**2)
+pen_tilt = 1.5 * np.sum(proj_grav[:2]**2)
+pen_rate = ${appState.wRate.toFixed(3)} * np.sum((action - prev_act)**2)
+reward = rew_track - pen_lat - pen_tilt - pen_rate`;
+      copyRawText(text, btn);
+    }
+
+    // ==================== SLIDE 6: DEDICATED LOCOMOTION VISUALIZER CONTROLS ====================
+    function setS6Camera(cam, el) {
+      appState.s6Camera = cam;
+      ['camSideBtn', 'camIsoBtn', 'camRearBtn'].forEach(id => document.getElementById(id).classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function toggleS6Overlay(key, el) {
+      appState.s6Overlays[key] = !appState.s6Overlays[key];
+      el.classList.toggle('active', appState.s6Overlays[key]);
+    }
+
+    function setS6Mode(mode, el) {
+      appState.s6Mode = mode;
+      ['cmpTunedBtn', 'cmpUntunedBtn', 'cmpIdealBtn'].forEach(id => document.getElementById(id).classList.remove('active'));
+      el.classList.add('active');
+      updateSlide6Diagnosis();
+    }
+
+    function triggerS6Push() {
+      appState.pushForce = 1.0;
+    }
+
+    function getEffectiveS6Params() {
+      if (appState.s6Mode === 'untuned') {
+        return { tvx: 1.10, wt: 1.1, wl: 0.1, wr: 0.002, label: '미튜닝 불안정 정책' };
+      } else if (appState.s6Mode === 'ideal') {
+        return { tvx: 1.00, wt: 2.6, wl: 1.3, wr: 0.045, label: '이상적 1.0m/s Trot 정책' };
+      }
+      return {
+        tvx: appState.targetVx,
+        wt: appState.wTrack,
+        wl: appState.wLateral,
+        wr: appState.wRate,
+        label: '현재 5페이지 튜닝 정책'
+      };
+    }
+
+    function updateSlide6Diagnosis() {
+      const p = getEffectiveS6Params();
+      const prof = computeLearnedGaitProfile(p.tvx, p.wt, p.wl, p.wr);
+
+      document.getElementById('s6SyncSummary').textContent =
+        `⚡ [${p.label}] target_vx=${p.tvx.toFixed(2)}, w_track=${p.wt.toFixed(1)}, w_lat=${p.wl.toFixed(1)}, w_rate=${p.wr.toFixed(3)}`;
+
+      const gaitHz = (2.0 + prof.actualVx * 0.9).toFixed(1);
+      document.getElementById('s6GaitFreq').textContent = `${gaitHz} Hz Trot`;
+
+      let analysis = `현재 적용된 <strong>${p.label}</strong>는 목표 속도 <code>${p.tvx.toFixed(2)} m/s</code> 대비 실제 평균 <strong>${prof.actualVx.toFixed(2)} m/s</strong>로 보행합니다. `;
+      if (prof.chatter > 0.55) {
+        analysis += `행동 변화 감점(<code>w_rate=${p.wr.toFixed(3)}</code>)이 매우 낮아 무릎·고관절에 고주파 진동이 관찰되며, `;
+      } else {
+        analysis += `관절 평활화 감점(<code>w_rate=${p.wr.toFixed(3)}</code>) 덕분에 부드러운 사인파 궤적을 그리며, `;
+      }
+      if (prof.sway > 0.5) {
+        analysis += `좌우 이탈 감점(<code>w_lateral=${p.wl.toFixed(1)}</code>) 부족으로 측면 외란 주입 시 경로 복원이 느리고 좌우 요동이 크게 발생합니다.`;
+      } else {
+        analysis += `측면 외란(60N Push)이 가해져도 <code>w_lateral=${p.wl.toFixed(1)}</code> 제어 복원력으로 1.2초 내에 직진 경로를 회복합니다.`;
+      }
+      document.getElementById('s6BehaviorAnalysis').innerHTML = analysis;
+    }
+
+    // ==================== SLIDE 7 & 8: FULL CODE SYNC ====================
+    function syncAllCodeSlides() {
+      const substeps = Math.round(500 / appState.controlFreq);
+      const sleepDt = (1.0 / appState.controlFreq).toFixed(4);
+      const recSteps = appState.targetVx > 1.0 ? '2_000_000' : '1_500_000';
+
+      document.getElementById('envSyncBadge').textContent =
+        `⚡ 연동됨: freq=${appState.controlFreq}Hz, scale=${appState.actionScale.toFixed(2)}, vx=${appState.targetVx.toFixed(2)}, w=[${appState.wTrack.toFixed(1)}, ${appState.wLateral.toFixed(1)}, ${appState.wRate.toFixed(3)}]`;
+
+      document.getElementById('envFullCode').innerHTML = `import gymnasium as gym
+import numpy as np
+import mujoco
+from gymnasium import spaces
+
+class Go2WalkEnv(gym.Env):
+    def __init__(self, xml_path="mujoco_menagerie/unitree_go2/scene.xml"):
+        super().__init__()
+        self.model = mujoco.MjModel.from_xml_path(xml_path)
+        self.data = mujoco.MjData(self.model)
+
+        # [4페이지 실시간 연동] 제어 주파수 및 행동 스케일
+        self.substeps = <span class="val-token">${substeps}</span>          # 500Hz 물리 스텝 / ${appState.controlFreq}Hz 제어
+        self.action_scale = <span class="val-token">${appState.actionScale.toFixed(2)}</span>  # 목표 관절 오프셋(rad)
+
+        # [5페이지 실시간 연동] 목표 전진 속도 및 보상 가중치
+        self.target_vx = <span class="val-token">${appState.targetVx.toFixed(2)}</span>     # 목표 전진 속도 (m/s)
+        self.w_track = <span class="val-token">${appState.wTrack.toFixed(1)}</span>        # 전진 속도 추종 보상 가중치
+        self.w_lateral = <span class="val-token">${appState.wLateral.toFixed(1)}</span>      # 좌우 이탈 및 요 회전 감점
+        self.w_rate = <span class="val-token">${appState.wRate.toFixed(3)}</span>       # 고주파 관절 떨림 감점
+
+        self.default_dof_pos = np.array([0.0, 0.9, -1.8] * 4, dtype=np.float32)
+        self.prev_action = np.zeros(12, dtype=np.float32)
+        self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(12,), dtype=np.float32)
+        self.observation_space = spaces.Box(low=-np.inf, high=np.inf, shape=(45,), dtype=np.float32)
+
+    def _get_obs(self):
+        quat = self.data.qpos[3:7]
+        rot_mat = np.zeros(9)
+        mujoco.mju_quat2Mat(rot_mat, quat)
+        R = rot_mat.reshape(3, 3)
+
+        local_lin_vel = R.T @ self.data.qvel[0:3]
+        local_ang_vel = R.T @ self.data.qvel[3:6]
+        proj_gravity = R.T @ np.array([0.0, 0.0, -1.0])
+        dof_pos_err = self.data.qpos[7:19] - self.default_dof_pos
+        dof_vel = self.data.qvel[6:18]
+
+        return np.concatenate([
+            local_lin_vel, local_ang_vel, proj_gravity,
+            dof_pos_err, dof_vel, self.prev_action
+        ]).astype(np.float32)
+
+    def step(self, action):
+        action = np.clip(action, -1.0, 1.0)
+        self.data.ctrl[:] = self.default_dof_pos + action * self.action_scale
+        for _ in range(self.substeps):
+            mujoco.mj_step(self.model, self.data)
+
+        obs = self._get_obs()
+        local_vx, local_vy = obs[0], obs[1]
+        wz = obs[5]
+        proj_grav = obs[6:9]
+
+        # 튜닝된 보상 함수 계산
+        vel_err = (self.target_vx - local_vx) ** 2
+        rew_track = self.w_track * np.exp(-vel_err / 0.25)
+        pen_lat = self.w_lateral * (local_vy ** 2 + 0.5 * (wz ** 2))
+        pen_tilt = 1.5 * np.sum(proj_grav[:2] ** 2)
+        pen_rate = self.w_rate * np.sum((action - self.prev_action) ** 2)
+
+        reward = float(rew_track - pen_lat - pen_tilt - pen_rate)
+        self.prev_action = action.copy()
+
+        # 몸통 높이(z < 0.20m) 또는 과도한 기울기 시 에피소드 종료
+        terminated = bool(self.data.qpos[2] < 0.20 or abs(proj_grav[0]) > 0.75 or abs(proj_grav[1]) > 0.75)
+        return obs, reward, terminated, False, {}
+
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
+        mujoco.mj_resetData(self.model, self.data)
+        self.data.qpos[2] = 0.32
+        self.data.qpos[7:19] = self.default_dof_pos
+        self.prev_action = np.zeros(12, dtype=np.float32)
+        mujoco.mj_forward(self.model, self.data)
+        return self._get_obs(), {}`;
+
+      document.getElementById('trainCode').innerHTML = `from stable_baselines3 import PPO
+from stable_baselines3.common.env_util import make_vec_env
+from go2_env import Go2WalkEnv
+
+if __name__ == "__main__":
+    # 1. 병렬 환경 4개 동시 실행으로 샘플 수집 가속
+    env = make_vec_env(Go2WalkEnv, n_envs=4)
+
+    # 2. PPO 신경망 에이전트 초기화
+    model = PPO(
+        "MlpPolicy",
+        env,
+        verbose=1,
+        learning_rate=3e-4,
+        n_steps=2048,
+        batch_size=64,
+        device="auto"
+    )
+
+    # 3. 목표 속도(${appState.targetVx.toFixed(2)} m/s)에 맞춘 권장 학습 스텝 수
+    print("Unitree Go2 보행 강화학습을 시작합니다...")
+    model.learn(total_timesteps=<span class="val-token">${recSteps}</span>)
+
+    model.save("go2_ppo_trot_vx_${appState.targetVx.toFixed(1).replace('.', '_')}")
+    print("학습 완료 및 모델 저장 성공!")`;
+
+      document.getElementById('testCode').innerHTML = `import time
+import mujoco.viewer
+from stable_baselines3 import PPO
+from go2_env import Go2WalkEnv
+
+env = Go2WalkEnv()
+model = PPO.load("go2_ppo_trot_vx_${appState.targetVx.toFixed(1).replace('.', '_')}")
+obs, _ = env.reset()
+
+# macOS 사용자는 터미널에서 'mjpython test.py' 로 실행하세요.
+with mujoco.viewer.launch_passive(env.model, env.data) as viewer:
+    while viewer.is_running():
+        step_start = time.time()
+
+        action, _ = model.predict(obs, deterministic=True)
+        obs, reward, terminated, _, _ = env.step(action)
+        viewer.sync()
+
+        if terminated:
+            obs, _ = env.reset()
+
+        # [4페이지 연동] ${appState.controlFreq}Hz 제어 주기에 맞춘 실시간 동기화
+        sleep_time = <span class="val-token">${sleepDt}</span> - (time.time() - step_start)
+        if sleep_time > 0:
+            time.sleep(sleep_time)`;
+    }
+
+    function switchCodeTab(tab, el) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('tab-train').style.display = tab === 'train' ? 'flex' : 'none';
+      document.getElementById('tab-test').style.display = tab === 'test' ? 'flex' : 'none';
+    }
+
+    // ==================== SLIDE 10 CHECKLIST & CLIPBOARD HELPER ====================
+    function toggleCheck(el) {
+      el.classList.toggle('checked');
+    }
+
+    function copyCode(preId, btn) {
+      const text = document.getElementById(preId).innerText;
+      copyRawText(text, btn);
+    }
+
+    function copyRawText(text, btn) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        const orig = btn.textContent;
+        btn.textContent = '✓ 복사 완료!';
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      } catch (err) {
+        console.error('Copy failed', err);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ==================== HTML5 CANVAS ANIMATIONS (SLIDE 5 & SLIDE 6) ====================
+    const s5Canvas = document.getElementById('s5PreviewCanvas');
+    const s5Ctx = s5Canvas.getContext('2d');
+
+    const s6Canvas = document.getElementById('s6MainCanvas');
+    const s6Ctx = s6Canvas.getContext('2d');
+
+    const s6VxCanvas = document.getElementById('s6VxChart');
+    const s6VxCtx = s6VxCanvas.getContext('2d');
+
+    const s6AttCanvas = document.getElementById('s6AttChart');
+    const s6AttCtx = s6AttCanvas.getContext('2d');
+
+    function resizeCanvas(canvas) {
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+
+    function resizeAllCanvases() {
+      resizeCanvas(s5Canvas);
+      resizeCanvas(s6Canvas);
+      resizeCanvas(s6VxCanvas);
+      resizeCanvas(s6AttCanvas);
+    }
+
+    window.addEventListener('resize', resizeAllCanvases);
+
+    // Animation simulation state
+    let simTime = 0;
+    let s5GroundX = 0;
+    let s6GroundX = 0;
+    let s6LateralOffset = 0;
+    const footTrajHistory = [];
+    const vxHistory = new Array(80).fill(0.8);
+    const rollHistory = new Array(80).fill(0);
+    const pitchHistory = new Array(80).fill(0);
+
+    // Helper: Draw articulated 2D/2.5D Unitree Go2
+    function drawArticulatedGo2(ctx, w, h, groundOffset, prof, opts) {
+      const {
+        camera = 'side',
+        showTraj = false,
+        showGrf = false,
+        showTorque = false,
+        lateralY = 0,
+        pushPulse = 0,
+        phase = 0
+      } = opts;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Background subtle gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, '#070b14');
+      bgGrad.addColorStop(1, '#0d1526');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      const groundY = h * 0.78;
+
+      // Moving Grid Floor
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      if (camera === 'rear') {
+        // Perspective tunnel lines for rear tracking view
+        const vanishX = w * 0.5;
+        const vanishY = h * 0.34;
+        for (let i = -5; i <= 5; i++) {
+          ctx.beginPath();
+          ctx.moveTo(vanishX + i * 28, vanishY);
+          ctx.lineTo(vanishX + i * 110, h);
+          ctx.stroke();
+        }
+        for (let r = 0; r < 6; r++) {
+          const yPos = vanishY + Math.pow(((r + (groundOffset * 0.02) % 1) / 6), 1.6) * (h - vanishY);
+          ctx.beginPath();
+          ctx.moveTo(0, yPos);
+          ctx.lineTo(w, yPos);
+          ctx.stroke();
+        }
+      } else {
+        // Side / 3D Iso grid floor
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(w, groundY);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const spacing = 42;
+        const shift = groundOffset % spacing;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.lineWidth = 1;
+        for (let x = -shift; x < w + spacing; x += spacing) {
+          ctx.beginPath();
+          ctx.moveTo(x, groundY);
+          ctx.lineTo(x - (camera === 'iso' ? 28 : 14), h);
+          ctx.stroke();
+        }
+      }
+
+      // High-frequency joint chatter & body pitch/roll calculations
+      const chatterJitter = prof.chatter * Math.sin(phase * 19.0) * 6.5;
+      const pitchAngle = Math.sin(phase * 2.0) * (0.04 + prof.pitchWobble * 0.14);
+      const rollAngle = Math.sin(phase * 1.0) * (0.03 + prof.sway * 0.16) + pushPulse * 0.24;
+      const bodyBounce = Math.abs(Math.sin(phase)) * (5 + prof.pitchWobble * 7);
+
+      // Rear view rendering
+      if (camera === 'rear') {
+        const cx = w * 0.5 + lateralY * 55 + pushPulse * 35;
+        const cy = h * 0.52 - bodyBounce;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rollAngle);
+
+        // 4 Legs from rear perspective
+        const legPairs = [
+          { x: -34, ph: phase, label: 'L' },
+          { x: 34, ph: phase + Math.PI, label: 'R' }
+        ];
+        legPairs.forEach(lp => {
+          const lift = Math.max(0, Math.sin(lp.ph)) * 18;
+          const footY = 64 - lift + chatterJitter * 0.5;
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(lp.x, 12);
+          ctx.lineTo(lp.x + (lp.x < 0 ? -6 : 6), 38 - lift * 0.4);
+          ctx.lineTo(lp.x, footY);
+          ctx.stroke();
+
+          ctx.fillStyle = lift < 3 ? '#34d399' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(lp.x, footY, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Rear Chassis Box
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-44, -18, 88, 36, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Status LED bar
+        ctx.fillStyle = prof.sway > 0.5 ? '#f87171' : '#34d399';
+        ctx.fillRect(-24, -4, 48, 6);
+
+        // Push Force Arrow if active
+        if (pushPulse > 0.05) {
+          ctx.strokeStyle = '#f87171';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(-95, 0);
+          ctx.lineTo(-50, 0);
+          ctx.lineTo(-58, -6);
+          ctx.moveTo(-50, 0);
+          ctx.lineTo(-58, 6);
+          ctx.stroke();
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText('60N PUSH!', -95, -10);
+        }
+
+        ctx.restore();
+        return { legContacts: [Math.sin(phase) <= 0, Math.sin(phase + Math.PI) <= 0, Math.sin(phase + Math.PI) <= 0, Math.sin(phase) <= 0], rollDeg: (rollAngle * 180) / Math.PI, pitchDeg: (pitchAngle * 180) / Math.PI };
+      }
+
+      // Side / 3D Iso View Rendering
+      const isoOffsetX = camera === 'iso' ? 16 : 0;
+      const isoOffsetY = camera === 'iso' ? -11 : 0;
+      const robotCenterX = w * 0.5 + (camera === 'iso' ? lateralY * 14 : 0);
+      const torsoY = groundY - 76 - bodyBounce;
+
+      // Diagonal Trot Leg Phases: (FL & RR together) vs (FR & RL together)
+      const legs = [
+        { id: 'RL', hipX: -48 + isoOffsetX, hipY: isoOffsetY, ph: phase + Math.PI, isFar: true },
+        { id: 'FL', hipX: 48 + isoOffsetX,  hipY: isoOffsetY, ph: phase,           isFar: true },
+        { id: 'RR', hipX: -48,              hipY: 0,          ph: phase,           isFar: false },
+        { id: 'FR', hipX: 48,               hipY: 0,          ph: phase + Math.PI, isFar: false }
+      ];
+
+      const contacts = { FL: false, FR: false, RL: false, RR: false };
+
+      // Helper to render one 2-link leg
+      const renderLeg = (leg) => {
+        const swing = Math.sin(leg.ph);
+        const stance = Math.cos(leg.ph);
+        const strideAmp = 18 + prof.actualVx * 18;
+        const liftAmp = 12 + prof.actualVx * 8;
+
+        const footRelX = leg.hipX + stance * strideAmp + chatterJitter;
+        const footLift = swing > 0 ? swing * liftAmp : 0;
+        const footWorldX = robotCenterX + footRelX;
+        const footWorldY = (groundY + leg.hipY) - footLift;
+        const isGrounded = footLift < 2.5;
+        contacts[leg.id] = isGrounded;
+
+        // Hip world coords
+        const cosP = Math.cos(pitchAngle);
+        const sinP = Math.sin(pitchAngle);
+        const hipWorldX = robotCenterX + leg.hipX * cosP - leg.hipY * sinP;
+        const hipWorldY = torsoY + leg.hipX * sinP + leg.hipY * cosP;
+
+        // Simple 2-link inverse kinematics bend (backward knee like Unitree Go2)
+        const midX = (hipWorldX + footWorldX) * 0.5 - 12 - chatterJitter * 0.6;
+        const midY = (hipWorldY + footWorldY) * 0.5 - 3;
+
+        // Torque heatmap color
+        const torqueLoad = Math.min(1, Math.abs(stance) * 0.5 + prof.chatter * 0.6 + (isGrounded ? 0.3 : 0));
+        let thighColor = leg.isFar ? '#475569' : '#94a3b8';
+        let calfColor = leg.isFar ? '#334155' : '#cbd5e1';
+        if (showTorque) {
+          thighColor = torqueLoad > 0.7 ? '#f87171' : (torqueLoad > 0.45 ? '#fbbf24' : '#34d399');
+          calfColor = thighColor;
+        }
+
+        // Thigh link
+        ctx.strokeStyle = thighColor;
+        ctx.lineWidth = leg.isFar ? 6 : 7.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(hipWorldX, hipWorldY);
+        ctx.lineTo(midX, midY);
+        ctx.stroke();
+
+        // Calf link
+        ctx.strokeStyle = calfColor;
+        ctx.lineWidth = leg.isFar ? 4.5 : 5.5;
+        ctx.beginPath();
+        ctx.moveTo(midX, midY);
+        ctx.lineTo(footWorldX, footWorldY);
+        ctx.stroke();
+
+        // Knee & Foot joints
+        ctx.fillStyle = showTorque ? thighColor : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(midX, midY, leg.isFar ? 3.5 : 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isGrounded ? '#34d399' : '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(footWorldX, footWorldY, leg.isFar ? 3.5 : 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Record FR foot trajectory
+        if (leg.id === 'FR' && showTraj) {
+          footTrajHistory.push({ x: footWorldX, y: footWorldY });
+          if (footTrajHistory.length > 36) footTrajHistory.shift();
+        }
+
+        // Ground Reaction Force (GRF) arrow
+        if (showGrf && isGrounded && !leg.isFar) {
+          const arrowLen = 24 + prof.actualVx * 14;
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(footWorldX, footWorldY);
+          ctx.lineTo(footWorldX - 4, footWorldY - arrowLen);
+          ctx.lineTo(footWorldX - 8, footWorldY - arrowLen + 6);
+          ctx.moveTo(footWorldX - 4, footWorldY - arrowLen);
+          ctx.lineTo(footWorldX + 1, footWorldY - arrowLen + 6);
+          ctx.stroke();
+        }
+      };
+
+      // Draw far legs first
+      legs.filter(l => l.isFar).forEach(renderLeg);
+
+      // Draw Torso Chassis
+      ctx.save();
+      ctx.translate(robotCenterX, torsoY);
+      ctx.rotate(pitchAngle);
+
+      if (camera === 'iso') {
+        // 3D Iso top/side depth plate
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-62 + isoOffsetX, -16 + isoOffsetY, 126, 28, 9);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Main chassis body
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-64, -14, 128, 28, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // Unitree Go2 Head Sensor Module (LiDAR / Depth Camera)
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(44, -11, 25, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(62, -3, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('UNITREE GO2', -6, 3);
+      ctx.restore();
+
+      // Draw near legs
+      legs.filter(l => !l.isFar).forEach(renderLeg);
+
+      // Draw Foot Trajectory Trail
+      if (showTraj && footTrajHistory.length > 2) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        footTrajHistory.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+      }
+
+      // Velocity HUD Arrow above robot
+      const vLen = Math.max(15, prof.actualVx * 65);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(robotCenterX - 20, torsoY - 34);
+      ctx.lineTo(robotCenterX - 20 + vLen, torsoY - 34);
+      ctx.lineTo(robotCenterX - 27 + vLen, torsoY - 39);
+      ctx.moveTo(robotCenterX - 20 + vLen, torsoY - 34);
+      ctx.lineTo(robotCenterX - 27 + vLen, torsoY - 29);
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`vx = ${prof.actualVx.toFixed(2)} m/s`, robotCenterX - 20, torsoY - 42);
+
+      // Push Alert Overlay
+      if (pushPulse > 0.05) {
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`💥 측면 외란 복원 중 (${Math.round(pushPulse * 60)}N)`, robotCenterX, 24);
+      }
+
+      return {
+        legContacts: [contacts.FL, contacts.FR, contacts.RL, contacts.RR],
+        rollDeg: (rollAngle * 180) / Math.PI,
+        pitchDeg: (pitchAngle * 180) / Math.PI
+      };
+    }
+
+    // Helper: Draw mini scrolling telemetry line chart
+    function drawMiniLineChart(ctx, w, h, dataArr, refVal, minV, maxV, color) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#060911';
+      ctx.fillRect(0, 0, w, h);
+
+      // Zero or reference dashed line
+      if (refVal !== null) {
+        const refY = h - ((refVal - minV) / (maxV - minV)) * (h - 12) - 6;
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, refY);
+        ctx.lineTo(w, refY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      dataArr.forEach((val, idx) => {
+        const x = (idx / (dataArr.length - 1)) * w;
+        const clamped = Math.max(minV, Math.min(maxV, val));
+        const y = h - ((clamped - minV) / (maxV - minV)) * (h - 12) - 6;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // Main 60FPS Animation Loop
+    function animateLoop() {
+      simTime += 0.016;
+
+      // 1. Slide 5 Live Preview Render
+      const prof5 = computeLearnedGaitProfile(appState.targetVx, appState.wTrack, appState.wLateral, appState.wRate);
+      const strideFreq5 = 4.5 + prof5.actualVx * 4.2;
+      s5GroundX += prof5.actualVx * 2.4;
+
+      if (currentSlide === 4) {
+        const r5 = s5Canvas.parentElement.getBoundingClientRect();
+        if (r5.width > 0) {
+          drawArticulatedGo2(s5Ctx, r5.width, r5.height, s5GroundX, prof5, {
+            camera: 'side',
+            showTraj: false,
+            showGrf: true,
+            showTorque: false,
+            phase: simTime * strideFreq5
+          });
+        }
+      }
+
+      // 2. Slide 6 Dedicated Visualizer Render
+      const p6 = getEffectiveS6Params();
+      const prof6 = computeLearnedGaitProfile(p6.tvx, p6.wt, p6.wl, p6.wr);
+      const strideFreq6 = 4.5 + prof6.actualVx * 4.2;
+      s6GroundX += prof6.actualVx * 2.6;
+
+      // Decay external push force depending on lateral stability weight
+      if (appState.pushForce > 0) {
+        const recoveryRate = 0.012 + Math.min(0.035, p6.wl * 0.022);
+        appState.pushForce = Math.max(0, appState.pushForce - recoveryRate);
+        document.getElementById('s6PushStatus').textContent =
+          appState.pushForce > 0.05 ? `외란 복원 중 (${Math.round(appState.pushForce * 60)}N)` : '외란 상태: 안정 복귀';
+        document.getElementById('s6PushStatus').style.color =
+          appState.pushForce > 0.05 ? 'var(--danger)' : 'var(--success)';
+      }
+
+      s6LateralOffset = Math.sin(simTime * 2.2) * prof6.sway * 0.7 + appState.pushForce * (1.2 - Math.min(0.8, p6.wl * 0.45));
+
+      if (currentSlide === 5) {
+        const r6 = s6Canvas.parentElement.getBoundingClientRect();
+        if (r6.width > 0) {
+          const tel = drawArticulatedGo2(s6Ctx, r6.width, r6.height, s6GroundX, prof6, {
+            camera: appState.s6Camera,
+            showTraj: appState.s6Overlays.traj,
+            showGrf: appState.s6Overlays.grf,
+            showTorque: appState.s6Overlays.torque,
+            lateralY: s6LateralOffset,
+            pushPulse: appState.pushForce,
+            phase: simTime * strideFreq6
+          });
+
+          // Update Gait Contact LEDs
+          const legIds = ['legIndFL', 'legIndFR', 'legIndRL', 'legIndRR'];
+          legIds.forEach((id, idx) => {
+            document.getElementById(id).classList.toggle('stance', tel.legContacts[idx]);
+          });
+
+          // Push telemetry samples into scrolling mini charts
+          const instVx = prof6.actualVx + Math.sin(simTime * 9) * (0.02 + prof6.chatter * 0.08) - appState.pushForce * 0.18;
+          vxHistory.push(instVx);
+          vxHistory.shift();
+
+          rollHistory.push(tel.rollDeg);
+          rollHistory.shift();
+
+          pitchHistory.push(tel.pitchDeg);
+          pitchHistory.shift();
+
+          document.getElementById('s6ChartVxVal').textContent = `${instVx.toFixed(2)} / ${p6.tvx.toFixed(2)} m/s`;
+          document.getElementById('s6ChartAttVal').textContent = `Roll ${tel.rollDeg.toFixed(1)}° / Pitch ${tel.pitchDeg.toFixed(1)}°`;
+
+          const rVx = s6VxCanvas.parentElement.getBoundingClientRect();
+          if (rVx.width > 0) {
+            drawMiniLineChart(s6VxCtx, rVx.width, rVx.height, vxHistory, p6.tvx, 0.0, 1.6, '#38bdf8');
+          }
+          const rAtt = s6AttCanvas.parentElement.getBoundingClientRect();
+          if (rAtt.width > 0) {
+            drawMiniLineChart(s6AttCtx, rAtt.width, rAtt.height, rollHistory, 0.0, -18, 18, '#34d399');
+          }
+        }
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    // ==================== INITIALIZATION ====================
+    window.onload = function () {
+      initNavigation();
+      updateSlide4();
+      updateRewardSim();
+      resizeAllCanvases();
+      animateLoop();
+    };
+  </script>
+</body>
+</html>
